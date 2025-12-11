@@ -1,0 +1,158 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String            @id @default(uuid())
+  email         String            @unique
+  password      String
+  name          String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  
+  // Relations
+  escrowTransactions EscrowTransaction[]
+  parties            Party[]
+  
+  @@map("users")
+}
+
+model EscrowTransaction {
+  id            String            @id @default(uuid())
+  title         String
+  description   String?
+  amount        Decimal           @db.Decimal(19, 2)
+  status        EscrowStatus      @default(PENDING)
+  createdById   String
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  completedAt   DateTime?
+  
+  // Relations
+  createdBy     User              @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  parties       Party[]
+  documents     Document[]
+  tasks         Task[]
+  
+  @@map("escrow_transactions")
+}
+
+model Party {
+  id                String            @id @default(uuid())
+  name              String
+  email             String
+  role              PartyRole
+  escrowTransactionId String
+  userId            String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  // Relations
+  escrowTransaction EscrowTransaction @relation(fields: [escrowTransactionId], references: [id], onDelete: Cascade)
+  user              User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  
+  @@map("parties")
+}
+
+model Document {
+  id                String            @id @default(uuid())
+  filename          String
+  originalFilename  String
+  filePath          String
+  mimeType          String
+  fileSize          Int               // Size in bytes
+  escrowTransactionId String
+  uploadedById      String?
+  status            DocumentStatus    @default(UPLOADED)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  // Relations
+  escrowTransaction EscrowTransaction @relation(fields: [escrowTransactionId], references: [id], onDelete: Cascade)
+  aiExtractions     AiExtraction[]
+  
+  @@map("documents")
+}
+
+model Task {
+  id                String            @id @default(uuid())
+  title             String
+  description       String?
+  status            TaskStatus        @default(PENDING)
+  priority          TaskPriority      @default(MEDIUM)
+  dueDate           DateTime?
+  assignedTo        String?
+  escrowTransactionId String
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  completedAt       DateTime?
+  
+  // Relations
+  escrowTransaction EscrowTransaction @relation(fields: [escrowTransactionId], references: [id], onDelete: Cascade)
+  
+  @@map("tasks")
+}
+
+model AiExtraction {
+  id                String            @id @default(uuid())
+  documentId        String
+  extractionType    String            // e.g., "contract_terms", "payment_info", "dates"
+  extractedData     Json              // Flexible JSON structure for extracted data
+  confidence        Float?           // AI confidence score (0-1)
+  model             String?           // AI model used
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  // Relations
+  document          Document          @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  
+  @@map("ai_extractions")
+}
+
+enum EscrowStatus {
+  PENDING
+  ACTIVE
+  IN_REVIEW
+  COMPLETED
+  CANCELLED
+  DISPUTED
+}
+
+enum PartyRole {
+  BUYER
+  SELLER
+  AGENT
+  ATTORNEY
+  OTHER
+}
+
+enum DocumentStatus {
+  UPLOADED
+  PROCESSING
+  PROCESSED
+  FAILED
+  ARCHIVED
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
